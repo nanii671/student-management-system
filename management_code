@@ -1,0 +1,92 @@
+#include <stdio.h>
+#include <string.h>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <limits.h>
+
+int main(void) {
+    char path[PATH_MAX], src[PATH_MAX], dest[PATH_MAX];
+    char folder[20], *ext;
+    DIR *dir;
+    struct dirent *entry;
+
+    printf("Enter directory path: ");
+    if (fgets(path, sizeof(path), stdin) == NULL)
+        return 1;
+
+    path[strcspn(path, "\n")] = '\0';
+
+    dir = opendir(path);
+
+    if (dir == NULL) {
+        perror("Cannot open directory");
+        return 1;
+    }
+
+    while ((entry = readdir(dir)) != NULL) {
+        if (entry->d_name[0] == '.')
+            continue;
+
+        snprintf(src, sizeof(src), "%s/%s",
+                 path, entry->d_name);
+
+        struct stat st;
+
+        if (stat(src, &st) != 0 || !S_ISREG(st.st_mode))
+            continue;
+
+        ext = strrchr(entry->d_name, '.');
+        strcpy(folder, "Others");
+
+        if (ext != NULL) {
+            if (!strcasecmp(ext, ".jpg") ||
+                !strcasecmp(ext, ".jpeg") ||
+                !strcasecmp(ext, ".png") ||
+                !strcasecmp(ext, ".gif"))
+                strcpy(folder, "Images");
+
+            else if (!strcasecmp(ext, ".pdf") ||
+                     !strcasecmp(ext, ".txt") ||
+                     !strcasecmp(ext, ".doc") ||
+                     !strcasecmp(ext, ".docx"))
+                strcpy(folder, "Documents");
+
+            else if (!strcasecmp(ext, ".mp4") ||
+                     !strcasecmp(ext, ".mkv") ||
+                     !strcasecmp(ext, ".avi"))
+                strcpy(folder, "Videos");
+
+            else if (!strcasecmp(ext, ".mp3") ||
+                     !strcasecmp(ext, ".wav"))
+                strcpy(folder, "Audio");
+        }
+
+        snprintf(dest, sizeof(dest), "%s/%s",
+                 path, folder);
+
+        mkdir(dest, 0755);
+
+        char finalpath[PATH_MAX];
+
+        snprintf(finalpath, sizeof(finalpath),
+                 "%s/%s", dest, entry->d_name);
+
+        if (access(finalpath, F_OK) == 0) {
+            printf("Skipped: %s\n", entry->d_name);
+        }
+        else if (rename(src, finalpath) == 0) {
+            printf("Moved: %s -> %s\n",
+                   entry->d_name, folder);
+        }
+        else {
+            perror("Move failed");
+        }
+    }
+
+    closedir(dir);
+
+    printf("File organization completed.\n");
+
+    return 0;
+}
